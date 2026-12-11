@@ -1,0 +1,9 @@
+apiVersion: pipelinesascode.tekton.dev/v1alpha1
+kind: Repository
+metadata:
+  name: {{ .Values.appName }}
+  labels:
+    app: {{ .Values.appName }}
+    demo.cf/part-of: helm-deploy
+spec:
+  url: https://github.com/{{ .Values.githubOrg }}/{{ .Values.repoName }}

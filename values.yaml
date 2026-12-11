@@ -1,0 +1,6 @@
+appName: helm-deploy
+image: quay.io/nginx/nginx-unprivileged:1.27
+githubOrg: taisyo7333
+repoName: helm-deploy
+replicas: 1
+port: 8080

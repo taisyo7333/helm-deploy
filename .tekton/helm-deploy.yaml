@@ -1,0 +1,87 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: helm-deploy-helm-
+  labels:
+    app: helm-deploy
+    demo.cf/part-of: helm-deploy
+  annotations:
+    pipelinesascode.tekton.dev/on-event: "[push]"
+    pipelinesascode.tekton.dev/on-target-branch: "[main]"
+spec:
+  pipelineSpec:
+    workspaces:
+      - name: source
+      - name: git-auth
+    tasks:
+      - name: clone
+        taskRef:
+          resolver: cluster
+          params:
+            - name: kind
+              value: task
+            - name: name
+              value: git-clone
+            - name: namespace
+              value: openshift-pipelines
+        params:
+          - name: URL
+            value: "{{ repo_url }}"
+          - name: REVISION
+            value: "{{ revision }}"
+          - name: DELETE_EXISTING
+            value: "true"
+        workspaces:
+          - name: output
+            workspace: source
+          - name: basic-auth
+            workspace: git-auth
+      - name: helm-upgrade
+        runAfter: [clone]
+        taskSpec:
+          workspaces:
+            - name: source
+          steps:
+            - name: upgrade
+              image: registry.access.redhat.com/hi/helm:latest
+              env:
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 65532
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              command: ["/usr/bin/helm"]
+              args:
+                - upgrade
+                - --install
+                - helm-deploy
+                - $(workspaces.source.path)
+                - --namespace
+                - helm-deploy
+                - --wait
+                - --timeout
+                - 3m
+        workspaces:
+          - name: source
+            workspace: source
+  taskRunSpecs:
+    - pipelineTaskName: clone
+      podTemplate:
+        securityContext:
+          fsGroup: 65532
+  taskRunTemplate:
+    serviceAccountName: pipeline
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 1Gi
+    - name: git-auth
+      secret:
+        secretName: "{{ git_auth_secret }}"
